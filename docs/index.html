@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunter World · Naelson F Fonsêca</title>
+<meta name="description" content="Naelson F Fonsêca, full-stack developer. A pixel-art planet with Earth's continents arranged like the Hunter x Hunter world map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Silkscreen&display=block" rel="stylesheet">
+<style>
+  :root { --bg:#17151c; --ink:#f2efe6; --text:#c9c4cf; --muted:#8a8494; --line:#2c2834;
+    --accent:#a8d08d; --pin:#ff6b5e; --chip:#211e27; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:Inter, system-ui, sans-serif; }
+  canvas { position:fixed; inset:0; width:100vw; height:100vh; image-rendering:pixelated; }
+  #ui { position:fixed; inset:0; pointer-events:none; }
+  .veil { position:fixed; inset:0; pointer-events:none; background:linear-gradient(90deg, var(--bg) 0, var(--bg) 49%, rgba(23,21,28,0) 56%); }
+  @media (max-width:760px) { .veil { background:linear-gradient(180deg, rgba(23,21,28,0) 0, rgba(23,21,28,0) 52%, var(--bg) 60%); } }
+  .corner { position:absolute; width:12px; height:12px; border:0 solid var(--muted); opacity:.6; }
+  .corner.tl { border-top-width:2px; border-left-width:2px; }
+  .corner.tr { border-top-width:2px; border-right-width:2px; }
+  .corner.bl { border-bottom-width:2px; border-left-width:2px; }
+  .corner.br { border-bottom-width:2px; border-right-width:2px; }
+
+  #info { position:fixed; left:7vw; top:50%; transform:translateY(-50%); width:min(500px, 44vw); pointer-events:auto; }
+  .eyebrow { font:500 12px "JetBrains Mono", monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+  .name { font-size:clamp(34px, 4.4vw, 54px); font-weight:700; letter-spacing:-.02em; line-height:1.05; margin:14px 0 16px; }
+  .lead { font-size:17px; line-height:1.55; color:var(--text); margin:0; max-width:30em; }
+  .points { list-style:none; padding:0; margin:22px 0 0; display:grid; gap:9px; }
+  .points li { font-size:14.5px; color:var(--text); display:flex; gap:12px; align-items:baseline; }
+  .points li::before { content:""; flex:none; width:7px; height:7px; background:var(--accent); transform:translateY(-2px); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:22px; }
+  .chips span { font:400 12px "JetBrains Mono", monospace; color:var(--ink); background:var(--chip);
+    border:1px solid var(--line); border-radius:6px; padding:4px 9px; }
+  .where { margin-top:24px; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:10px; }
+  .where i { width:8px; height:8px; background:var(--pin); box-shadow:0 0 10px 2px rgba(255,107,94,.7); flex:none; }
+  .actions { margin-top:22px; display:flex; gap:10px; flex-wrap:wrap; }
+  button, a.btn { font:500 13px Inter, sans-serif; color:var(--ink); background:transparent; border:1px solid var(--line);
+    border-radius:8px; padding:8px 13px; cursor:pointer; text-decoration:none; }
+  a.btn.primary { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  button:hover, a.btn:hover { border-color:var(--muted); }
+
+  .place { position:absolute; font:10px "Silkscreen", monospace; white-space:nowrap; transform:translate(-3px, -50%);
+    color:var(--ink); text-shadow:2px 0 var(--bg), -2px 0 var(--bg), 0 2px var(--bg), 0 -2px var(--bg); }
+  .place::before { content:""; display:inline-block; width:4px; height:4px; background:var(--ink); margin-right:5px; vertical-align:middle; }
+  .place.big { transform:translate(-50%, -50%); font-size:11px; letter-spacing:1px; }
+  .place.big::before { display:none; }
+  .place.dark { color:#c9a3d6; }
+  .place.home { transform:translate(-4px, -50%); }
+  .place.home::before { width:8px; height:8px; margin:0; background:var(--pin); box-shadow:0 0 0 2px rgba(255,107,94,.35), 0 0 12px 2px rgba(255,107,94,.8); animation:glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 50% { opacity:.35; } }
+  body.lore-off .place:not(.home) { display:none; }
+  .hint { position:fixed; bottom:14px; right:24px; font:11px "JetBrains Mono", monospace; color:var(--muted); }
+  body.capture .actions, body.capture .hint, body.capture .place:not(.home) { display:none; }
+  body.capture .place.home::before { animation:none; }
+
+  @media (max-width:760px) {
+    html, body { overflow:auto; }
+    #info { position:absolute; left:20px; right:20px; width:auto; top:58vh; transform:none; padding-bottom:40px; }
+    .hint { display:none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="veil"></div>
+<div id="ui">
+  <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  <div id="info">
+    <div class="eyebrow">Full-stack developer</div>
+    <div class="name">Naelson F Fonsêca</div>
+    <p class="lead">I turn ideas into working products: the API, the interface, and the infrastructure that keeps them running.</p>
+    <ul class="points">
+      <li>Backends in Python, Django and Django REST Framework</li>
+      <li>Typed frontends in TypeScript</li>
+      <li>From commit to production: CI, Linux servers and deploys</li>
+    </ul>
+    <div class="chips"><span>Python</span><span>Django</span><span>TypeScript</span><span>JavaScript</span><span>C</span><span>GitHub Actions</span><span>Linux</span></div>
+    <div class="where"><i></i>Based in Pau dos Ferros, Brazil · the light on the map</div>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/nfonseca-dev">GitHub</a>
+      <button id="home">Find me on the map</button>
+      <button id="spin">Pause</button>
+      <button id="lore">Place names</button>
+    </div>
+  </div>
+</div>
+<div class="hint">drag to spin · scroll to zoom</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const CAPTURE = new URLSearchParams(location.search).has("capture");
+if (CAPTURE) document.body.classList.add("capture");
+const PIX = 4; // size of one "pixel" on screen
+
+const [world] = await Promise.all([fetch("./world.json").then(r => r.json()), document.fonts.ready]);
+
+// ---------- deterministic 3D value noise (seamless on the sphere) ----------
+let seed = 1337;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const P = new Uint8Array(512); { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }
+const V = new Float32Array(256).map(() => rand());
+const fade = t => t * t * (3 - 2 * t);
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = fade(x - xi), yf = fade(y - yi), zf = fade(z - zi);
+  const h = (a, b, c) => V[P[P[P[(xi + a) & 255] + ((yi + b) & 255)] + ((zi + c) & 255)]];
+  const l = (a, b, t) => a + (b - a) * t;
+  return l(l(l(h(0,0,0), h(1,0,0), xf), l(h(0,1,0), h(1,1,0), xf), yf),
+           l(l(h(0,0,1), h(1,0,1), xf), l(h(0,1,1), h(1,1,1), xf), yf), zf);
+}
+const fbm = (x, y, z, o = 4) => { let s = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f, z * f); a *= .5; f *= 2; } return s; };
+const dir = (u, v) => { const lon = u * 2 * Math.PI, lat = (0.5 - v) * Math.PI; return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)]; };
+
+// ---------- terrain texture ----------
+const TW = 1024, TH = 512;
+const X = lon => (lon + 180) / 360 * TW, Y = lat => (90 - lat) / 180 * TH;
+const mk = () => { const c = document.createElement("canvas"); c.width = TW; c.height = TH; return c; };
+
+function darkRing() {
+  const D = world.dark, pts = [], la1 = D.lat * Math.PI / 180, lo1 = D.lon * Math.PI / 180;
+  for (let k = 0; k <= 360; k++) {
+    const t = k / 360 * Math.PI * 2;
+    const r = (D.radius + 6 * Math.sin(3 * t + 1) + 4 * Math.sin(7 * t) + 2.5 * Math.sin(13 * t + 2) + 1.2 * Math.sin(31 * t)) * Math.PI / 180;
+    const la2 = Math.asin(Math.sin(la1) * Math.cos(r) + Math.cos(la1) * Math.sin(r) * Math.cos(t));
+    const lo2 = lo1 + Math.atan2(Math.sin(t) * Math.sin(r) * Math.cos(la1), Math.cos(r) - Math.sin(la1) * Math.sin(la2));
+    pts.push([((lo2 * 180 / Math.PI) % 360 + 360) % 360, la2 * 180 / Math.PI]);
+  }
+  return pts;
+}
+// masks: land (known world) and dark continent
+function maskOf(draw) { const c = mk(), g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, TW, TH); g.fillStyle = "#fff"; draw(g); return c; }
+const fillRing = (g, r, off = 0) => { g.beginPath(); r.forEach(([lo, la], i) => g[i ? "lineTo" : "moveTo"](X(lo + off), Y(la))); g.closePath(); g.fill(); };
+const landMask = maskOf(g => Object.values(world.regions).flat().forEach(r => fillRing(g, r)));
+const ring = darkRing();
+const darkMask = maskOf(g => { fillRing(g, ring, -360); fillRing(g, ring, 0); });
+const blurOf = (src, px) => { const c = mk(), g = c.getContext("2d"); g.filter = `blur(${px}px)`; g.drawImage(src, 0, 0); return g.getImageData(0, 0, TW, TH).data; };
+const read = c => c.getContext("2d").getImageData(0, 0, TW, TH).data;
+const land = read(landMask), landB = blurOf(landMask, 10), landBB = blurOf(landMask, 4);
+const dark = read(darkMask), darkB = blurOf(darkMask, 14);
+
+const PAL = {
+  deep: [78, 111, 140], shallow: [99, 140, 168], ice: [182, 219, 228],
+  sand: [220, 228, 160], grass: [168, 208, 141], forest: [124, 170, 110], hills: [154, 150, 112], peak: [118, 112, 92],
+  dark1: [74, 59, 78], dark2: [96, 74, 96], dark3: [58, 46, 62], ash: [130, 104, 126],
+};
+const out = mk(), og = out.getContext("2d"), img = og.createImageData(TW, TH), o = img.data;
+for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+  const i = (y * TW + x) * 4, [dx, dy, dz] = dir(x / TW, y / TH);
+  const n = fbm(dx * 3 + 10, dy * 3 + 10, dz * 3 + 10), lat = Math.abs(90 - y / TH * 180);
+  let c;
+  if (land[i] > 127) {
+    const h = landB[i] / 255 * .75 + n * .55;           // inland distance + noise = altitude
+    c = h < .62 ? PAL.sand : h < .78 ? PAL.grass : h < .92 ? PAL.forest : h < 1.02 ? PAL.hills : PAL.peak;
+    if (landBB[i] < 200 && h < .8) c = PAL.sand;          // beaches
+  } else if (dark[i] > 127) {
+    const h = darkB[i] / 255 * .7 + n * .6;
+    c = h < .62 ? PAL.dark2 : h < .85 ? PAL.dark1 : h < 1.0 ? PAL.dark3 : PAL.ash;
+  } else {
+    c = (landB[i] > 40 || darkB[i] > 70) ? PAL.shallow : PAL.deep;
+  }
+  if (lat > 78 + n * 10) c = PAL.ice;
+  o.set([...c, 255], i);
+}
+og.putImageData(img, 0, 0);
+
+// clouds: thresholded fbm, two tones
+const CW = 512, CH = 256, cloud = document.createElement("canvas"); cloud.width = CW; cloud.height = CH;
+const cg = cloud.getContext("2d"), cimg = cg.createImageData(CW, CH), cd = cimg.data;
+for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+  const [dx, dy, dz] = dir(x / CW, y / CH), i = (y * CW + x) * 4;
+  const n = fbm(dx * 4 + 50, dy * 4 + 50, dz * 4 + 50, 5) + .08 * Math.cos(dy * 9);
+  if (n > .645) cd.set(n > .69 ? [243, 239, 198, 255] : [214, 206, 170, 255], i);
+}
+cg.putImageData(cimg, 0, 0);
+
+// ---------- scene (rendered at low resolution, upscaled with hard pixels) ----------
+const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, preserveDrawingBuffer: CAPTURE });
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x17151c);
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+camera.position.set(0, 0.7, 5.0);
+
+const nearest = t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
+const toonMaterial = (map, alphaTest = 0) => new THREE.ShaderMaterial({
+  uniforms: { map: { value: map }, light: { value: new THREE.Vector3(-0.6, 0.5, 0.65).normalize() } },
+  transparent: alphaTest > 0, alphaTest,
+  vertexShader: `varying vec2 vUv; varying vec3 vN;
+    void main(){ vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D map; uniform vec3 light; varying vec2 vUv; varying vec3 vN;
+    void main(){
+      vec4 c = texture2D(map, vUv);
+      if (c.a < .5) discard;
+      float l = dot(normalize(vN), light);
+      float shade = l > .05 ? 1. : (l > -.35 ? .78 : .58);   // 3 flat light bands
+      gl_FragColor = vec4(c.rgb * shade, 1.);
+      #include <colorspace_fragment>
+    }`,
+});
+
+const globe = new THREE.Group();
+scene.add(globe);
+const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 96), toonMaterial(nearest(new THREE.CanvasTexture(out))));
+globe.add(planet);
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.06, 96, 96), toonMaterial(nearest(new THREE.CanvasTexture(cloud)), .5));
+scene.add(clouds);
+
+// pixel stars
+const starGeo = new THREE.BufferGeometry(), sp = [], sc = [];
+for (let i = 0; i < 380; i++) {
+  const v = new THREE.Vector3().randomDirection().multiplyScalar(60);
+  sp.push(v.x, v.y, v.z);
+  const k = rand(), b = .35 + rand() * .45; sc.push(...(k < .2 ? [.55 * b, .6 * b, .85 * b] : [b, b * .97, b * .9]));
+}
+starGeo.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+starGeo.setAttribute("color", new THREE.Float32BufferAttribute(sc, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, vertexColors: true })));
+
+// ---------- places ----------
+const toVec = (lon, lat, r = 1) => {
+  const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(-r * Math.sin(phi) * Math.cos(th), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(th));
+};
+const ui = document.getElementById("ui"), marks = [];
+const addLabel = (text, lon, lat, cls) => {
+  const el = document.createElement("div"); el.className = "place " + cls; el.textContent = text; ui.appendChild(el);
+  marks.push({ el, local: toVec(lon, lat, 1.0) });
+};
+for (const p of world.places) addLabel(p.kind === "home" ? "" : p.name, p.lon, p.lat, p.kind);
+for (const l of world.labels) addLabel(l.name, l.lon, l.lat, "big");
+addLabel("DARK CONTINENT", world.dark.lon, world.dark.lat, "big dark");
+const home = world.places.find(p => p.kind === "home");
+
+// ---------- layout: brackets + text follow the planet on screen ----------
+const corners = ["tl", "tr", "bl", "br"].map(k => ui.querySelector("." + k));
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(Math.ceil(w / PIX), Math.ceil(h / PIX), false);
+  camera.aspect = w / h;
+  // planet on the right on wide screens (text column on the left); on top on phones
+  const wide = w > 760;
+  camera.setViewOffset(w, h, wide ? -w * .22 : 0, wide ? 0 : h * .2, w, h);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+const tmp = new THREE.Vector3(), camDir = new THREE.Vector3(), up = new THREE.Vector3();
+function layout() {
+  // screen-space circle of the planet
+  const c = new THREE.Vector3(0, 0, 0).project(camera);
+  up.copy(camera.up).applyQuaternion(camera.quaternion).normalize();
+  const dist = camera.position.length(), r = Math.asin(1 / dist);
+  const edge = camera.position.clone().multiplyScalar(-1).normalize().applyAxisAngle(new THREE.Vector3().crossVectors(camera.position, up).normalize(), r);
+  const e = camera.position.clone().add(edge.multiplyScalar(Math.sqrt(dist * dist - 1))).project(camera);
+  const cx = (c.x * .5 + .5) * innerWidth, cy = (-c.y * .5 + .5) * innerHeight;
+  const rad = Math.hypot((e.x - c.x) * .5 * innerWidth, (e.y - c.y) * .5 * innerHeight) * 1.12 + 6;
+  const pos = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  corners.forEach((el, i) => { el.style.left = cx + pos[i][0] * rad - (pos[i][0] > 0 ? 10 : 0) + "px"; el.style.top = cy + pos[i][1] * rad - (pos[i][1] > 0 ? 10 : 0) + "px"; });
+
+  camDir.copy(camera.position).normalize();
+  for (const m of marks) {
+    tmp.copy(m.local).applyMatrix4(globe.matrixWorld);
+    const facing = tmp.clone().normalize().dot(camDir);
+    tmp.project(camera);
+    // snap to the pixel grid so labels sit on the art
+    m.el.style.left = Math.round((tmp.x * .5 + .5) * innerWidth / PIX) * PIX + "px";
+    m.el.style.top = Math.round((-tmp.y * .5 + .5) * innerHeight / PIX) * PIX + "px";
+    m.el.style.opacity = facing > .3 ? 1 : 0;
+  }
+}
+
+// ---------- controls ----------
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = .06; controls.enablePan = false;
+controls.minDistance = 2; controls.maxDistance = 9; controls.rotateSpeed = .5; controls.zoomSpeed = .6;
+let autoSpin = true, flight = null;
+const spinBtn = document.getElementById("spin");
+const sync = () => spinBtn.textContent = autoSpin ? "Pause" : "Spin";
+controls.addEventListener("start", () => { autoSpin = false; flight = null; sync(); });
+spinBtn.onclick = () => { autoSpin = !autoSpin; sync(); };
+document.getElementById("lore").onclick = () => document.body.classList.toggle("lore-off");
+document.getElementById("home").onclick = () => {
+  autoSpin = false; sync();
+  const target = -Math.PI / 2 - home.lon * Math.PI / 180, from = globe.rotation.y;
+  const la = home.lat * Math.PI / 180;
+  flight = { t: 0, from, delta: Math.atan2(Math.sin(target - from), Math.cos(target - from)),
+    camFrom: camera.position.clone(), camTo: new THREE.Vector3(0, Math.sin(la), Math.cos(la)).multiplyScalar(4) };
+};
+
+globe.rotation.y = -Math.PI / 2 + .3; // face the centre of Lake Mobius
+
+const SPIN = 2 * Math.PI / 48; // clouds drift at twice the planet speed
+let last = performance.now();
+function step(dt) {
+  if (flight) {
+    flight.t = Math.min(1, flight.t + dt / 1.6);
+    const e = flight.t < .5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
+    globe.rotation.y = flight.from + flight.delta * e;
+    camera.position.lerpVectors(flight.camFrom, flight.camTo, e);
+    if (flight.t === 1) flight = null;
+  } else if (autoSpin) globe.rotation.y += SPIN * dt;
+  clouds.rotation.y += SPIN * 2 * dt;
+  controls.update();
+  scene.updateMatrixWorld();
+  renderer.render(scene, camera);
+  layout();
+}
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
+
+if (CAPTURE) {
+  window.renderAt = (a, cloudA) => { globe.rotation.y = a; clouds.rotation.y = cloudA; step(0); };
+  window.ready = true;
+} else requestAnimationFrame(loop);
+</script>
+</body>
+</html>
