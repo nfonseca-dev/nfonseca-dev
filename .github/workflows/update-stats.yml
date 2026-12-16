@@ -1,0 +1,63 @@
+name: Update profile stats
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'   # Mondays, 05:23 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/stats/**'
+      - 'scripts/render-preview.sh'
+      - 'scripts/hxh-map/capture-preview.mjs'
+      - '.github/workflows/update-stats.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-stats
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch stats from GitHub
+        run: node scripts/stats/fetch-stats.mjs
+        env:
+          # STATS_TOKEN (a personal token) can see private repositories; GITHUB_TOKEN is the fallback
+          GITHUB_TOKEN: ${{ secrets.STATS_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_USERNAME: nfonseca-dev
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet -- docs/stats.json && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Re-record README preview
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm install --no-save --no-package-lock playwright@1
+          bash scripts/render-preview.sh
+
+      - name: Commit
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/stats.json assets/hunter-world.webp
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: update profile stats"
+          git push

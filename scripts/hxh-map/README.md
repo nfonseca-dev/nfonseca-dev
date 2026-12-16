@@ -5,7 +5,7 @@ Os continentes reais (Natural Earth 1:50m) são encaixados no mapa de Hunter x H
 1. `seg.py 200 9`: extrai a máscara de terra da imagem de referência e gera `landmask.png`. O caminho da imagem está dentro do script.
 2. `fit2d.py countries.geojson landmask.png`: busca a transformação de cada continente que maximiza a sobreposição (IoU) com o desenho e gera `fit2d.json`.
 3. `build_world.py countries50.geojson fit2d.json landmask.png ../../docs/world.json`: aplica as transformações e converte o mapa para o globo (Mercator inverso).
-4. `capture-preview.mjs`: grava os quadros da prévia (`?capture`) com Playwright. Depois, gere o WebP com o ffmpeg.
+4. `../render-preview.sh`: regrava `assets/hunter-world.webp` a partir de `docs/` (usa `capture-preview.mjs`, Chrome, Playwright e ffmpeg). O workflow `update-stats.yml` roda isso toda semana.
 
 | Mapa HxH | Continente real | Transformação |
 |---|---|---|
